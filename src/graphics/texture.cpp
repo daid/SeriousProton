@@ -3,6 +3,16 @@
 
 #include <SDL_assert.h>
 
+#include <algorithm>
+
+namespace {
+
+bool isPowerOfTwo(uint32_t value)
+{
+	return value != 0 && (value & (value - 1)) == 0;
+}
+
+}
 
 namespace sp {
 
@@ -26,8 +36,16 @@ void BasicTexture::setRepeated(bool repeated)
 void BasicTexture::setSmoothBindless(bool smooth)
 {
 	SDL_assert(handle != 0);
+	smooth_filtering = smooth;
+	// Magnification has no level to pick from, so it never takes a mipmap enum.
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
+	// Bilinear within the nearest level: 4 taps, same as the unmipmapped case.
+	// Trilinear would blend two levels for 8 taps, which is not a cost to impose
+	// on the low end without a setting to turn it off.
+	const GLint min_filter = mip_count > 1
+		? (smooth ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST)
+		: (smooth ? GL_LINEAR : GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
 }
 
 void BasicTexture::setSmooth(bool smooth)
@@ -38,16 +56,48 @@ void BasicTexture::setSmooth(bool smooth)
 	glBindTexture(GL_TEXTURE_2D, GL_NONE);
 }
 
+bool BasicTexture::generateMipmaps()
+{
+	SDL_assert(handle != 0);
+	if (mip_count > 1)
+		return true;
+	if (compressed)
+		return false;
+	if (!isPowerOfTwo(size.x) || !isPowerOfTwo(size.y))
+		return false;
+
+	uint32_t largest = std::max(size.x, size.y);
+	uint32_t levels = 1;
+	while (largest > 1)
+	{
+		largest >>= 1;
+		levels++;
+	}
+
+	glBindTexture(GL_TEXTURE_2D, handle);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	mip_count = levels;
+	// Re-apply the filter, the min filter has to reference the new levels.
+	setSmoothBindless(smooth_filtering);
+	glBindTexture(GL_TEXTURE_2D, GL_NONE);
+	return true;
+}
+
+void BasicTexture::uploadLevel(int32_t level, const glm::uvec2& size, uint32_t native_format, const void* pixels, size_t byte_count)
+{
+	if (native_format == GL_RGBA)
+		glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, size.x, size.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+	else
+		glCompressedTexImage2D(GL_TEXTURE_2D, level, native_format, static_cast<GLsizei>(size.x), static_cast<GLsizei>(size.y), 0, static_cast<GLsizei>(byte_count), pixels);
+}
 
 BasicTexture::BasicTexture(const glm::uvec2& size, uint32_t native_format, const void* pixels, size_t byte_count)
+	:compressed{native_format != GL_RGBA}, size{size}
 {
 	glGenTextures(1, &handle);
 	glBindTexture(GL_TEXTURE_2D, handle);
-	if (native_format == GL_RGBA)
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, size.x, size.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-	else
-		glCompressedTexImage2D(GL_TEXTURE_2D, 0, native_format, static_cast<GLsizei>(size.x), static_cast<GLsizei>(size.y), 0, static_cast<GLsizei>(byte_count), pixels);
-	
+	uploadLevel(0, size, native_format, pixels, byte_count);
+
 	setRepeatedBindless(false);
 	setSmoothBindless(false);
 	glBindTexture(GL_TEXTURE_2D, GL_NONE);
@@ -71,7 +121,7 @@ BasicTexture::~BasicTexture()
 }
 
 BasicTexture::BasicTexture(BasicTexture&& other)
-	:handle{other.handle}
+	:handle{other.handle}, mip_count{other.mip_count}, compressed{other.compressed}, smooth_filtering{other.smooth_filtering}, size{other.size}
 {
 	other.handle = 0;
 }
@@ -82,6 +132,10 @@ BasicTexture& BasicTexture::operator =(BasicTexture&& other)
 	{
 		glDeleteTextures(1, &handle);
 		handle = other.handle;
+		mip_count = other.mip_count;
+		compressed = other.compressed;
+		smooth_filtering = other.smooth_filtering;
+		size = other.size;
 		other.handle = 0;
 	}
 
