@@ -108,6 +108,29 @@ BasicTexture::BasicTexture(const glm::uvec2& size, const std::vector<uint8_t>& p
 {
 }
 
+BasicTexture::BasicTexture(const std::vector<TextureMipLevel>& mip_levels, uint32_t native_format)
+	:mip_count{static_cast<uint32_t>(mip_levels.size())}, compressed{native_format != GL_RGBA}, size{mip_levels.empty() ? glm::uvec2{0, 0} : mip_levels.front().size}
+{
+	SDL_assert(!mip_levels.empty());
+	if (mip_levels.empty())
+		return;
+
+	// A chain that does not reach 1x1 leaves the texture incomplete under GLES2,
+	// which samples as black. Fall back to filtering off the base level only.
+	const auto& smallest = mip_levels.back().size;
+	if (smallest.x != 1 || smallest.y != 1)
+		mip_count = 1;
+
+	glGenTextures(1, &handle);
+	glBindTexture(GL_TEXTURE_2D, handle);
+	for (uint32_t level = 0; level < mip_count; level++)
+		uploadLevel(static_cast<int32_t>(level), mip_levels[level].size, native_format, mip_levels[level].pixels.data(), mip_levels[level].pixels.size());
+
+	setRepeatedBindless(false);
+	setSmoothBindless(false);
+	glBindTexture(GL_TEXTURE_2D, GL_NONE);
+}
+
 
 BasicTexture::BasicTexture(const Image& image)
 	:BasicTexture(image.getSize(), GL_RGBA, image.getPtr(), 0)

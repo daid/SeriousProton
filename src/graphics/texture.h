@@ -4,7 +4,19 @@
 #include "nonCopyable.h"
 #include "graphics/image.h"
 
+#include <cstdint>
+#include <vector>
+
 namespace sp {
+
+// A single level of a pre-built mipmap chain. Size is the logical (unpadded)
+// size of the level; for block compressed formats pixels still holds whole
+// blocks.
+struct TextureMipLevel
+{
+    glm::uvec2 size;
+    std::vector<uint8_t> pixels;
+};
 
 class Texture
 {
@@ -21,6 +33,7 @@ class BasicTexture final : public Texture
 public:
     explicit BasicTexture(const Image& image);
     BasicTexture(const glm::uvec2& size, const std::vector<uint8_t>& pixels, uint32_t native_format);
+    BasicTexture(const std::vector<TextureMipLevel>& mip_levels, uint32_t native_format);
     ~BasicTexture() override;
     BasicTexture(BasicTexture&&);
     BasicTexture& operator =(BasicTexture&&);
