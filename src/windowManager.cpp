@@ -535,7 +535,7 @@ void Window::setupView()
 #ifndef __EMSCRIPTEN__
     SDL_GetWindowSize(static_cast<SDL_Window*>(window), &w, &h);
 #else
-    // The previous call is wrong in Emscripten for unknow reasons.
+    // The previous call return current size and not available size
     js_get_screen_size(&w, &h);
 #endif
     glm::vec2 window_size{w, h};
