@@ -39,12 +39,21 @@ void BasicTexture::setSmoothBindless(bool smooth)
 	smooth_filtering = smooth;
 	// Magnification has no level to pick from, so it never takes a mipmap enum.
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
-	// Bilinear within the nearest level: 4 taps, same as the unmipmapped case.
-	// Trilinear would blend two levels for 8 taps, which is not a cost to impose
-	// on the low end without a setting to turn it off.
-	const GLint min_filter = mip_count > 1
-		? (smooth ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST)
-		: (smooth ? GL_LINEAR : GL_NEAREST);
+	GLint min_filter = smooth ? GL_LINEAR : GL_NEAREST;
+	if (mip_count > 1)
+	{
+		switch (mipmap_filter)
+		{
+		case MipmapFilter::None:
+			break;
+		case MipmapFilter::Nearest:
+			min_filter = smooth ? GL_LINEAR_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_NEAREST;
+			break;
+		case MipmapFilter::Linear:
+			min_filter = smooth ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;
+			break;
+		}
+	}
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
 }
 
@@ -81,6 +90,25 @@ bool BasicTexture::generateMipmaps()
 	setSmoothBindless(smooth_filtering);
 	glBindTexture(GL_TEXTURE_2D, GL_NONE);
 	return true;
+}
+
+void BasicTexture::setMipmapFilter(MipmapFilter filter)
+{
+	SDL_assert(handle != 0);
+	mipmap_filter = filter;
+	glBindTexture(GL_TEXTURE_2D, handle);
+	setSmoothBindless(smooth_filtering);
+	glBindTexture(GL_TEXTURE_2D, GL_NONE);
+}
+
+void BasicTexture::setAnisotropy(float anisotropy)
+{
+	SDL_assert(handle != 0);
+	if (gl::maxTextureAnisotropy <= 1.0f)
+		return;
+	glBindTexture(GL_TEXTURE_2D, handle);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::clamp(anisotropy, 1.0f, gl::maxTextureAnisotropy));
+	glBindTexture(GL_TEXTURE_2D, GL_NONE);
 }
 
 void BasicTexture::uploadLevel(int32_t level, const glm::uvec2& size, uint32_t native_format, const void* pixels, size_t byte_count)
@@ -144,7 +172,7 @@ BasicTexture::~BasicTexture()
 }
 
 BasicTexture::BasicTexture(BasicTexture&& other)
-	:handle{other.handle}, mip_count{other.mip_count}, compressed{other.compressed}, smooth_filtering{other.smooth_filtering}, size{other.size}
+	:handle{other.handle}, mip_count{other.mip_count}, compressed{other.compressed}, smooth_filtering{other.smooth_filtering}, mipmap_filter{other.mipmap_filter}, size{other.size}
 {
 	other.handle = 0;
 }
@@ -158,6 +186,7 @@ BasicTexture& BasicTexture::operator =(BasicTexture&& other)
 		mip_count = other.mip_count;
 		compressed = other.compressed;
 		smooth_filtering = other.smooth_filtering;
+		mipmap_filter = other.mipmap_filter;
 		size = other.size;
 		other.handle = 0;
 	}

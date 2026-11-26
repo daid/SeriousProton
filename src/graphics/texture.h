@@ -9,6 +9,15 @@
 
 namespace sp {
 
+// How minification uses a texture's mip chain. None samples the base level
+// only; Nearest picks one level (bilinear); Linear blends two (trilinear).
+enum class MipmapFilter
+{
+    None,
+    Nearest,
+    Linear,
+};
+
 // A single level of a pre-built mipmap chain. Size is the logical (unpadded)
 // size of the level; for block compressed formats pixels still holds whole
 // blocks.
@@ -46,6 +55,11 @@ public:
     // generate levels for compressed formats.
     bool generateMipmaps();
     bool hasMipmaps() const { return mip_count > 1; }
+    // Takes effect only while the texture has a mip chain.
+    void setMipmapFilter(MipmapFilter);
+    // Clamped to [1, sp::gl::maxTextureAnisotropy]. No-op where anisotropic
+    // filtering is unsupported.
+    void setAnisotropy(float);
 
     virtual void bind() override;
 
@@ -61,6 +75,7 @@ private:
     uint32_t mip_count = 1;
     bool compressed = false;
     bool smooth_filtering = false;
+    MipmapFilter mipmap_filter = MipmapFilter::Nearest;
     glm::uvec2 size{0, 0};
 };
 
