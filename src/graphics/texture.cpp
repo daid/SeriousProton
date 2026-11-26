@@ -70,6 +70,10 @@ bool BasicTexture::generateMipmaps()
 	SDL_assert(handle != 0);
 	if (mip_count > 1)
 		return true;
+	// The bundled glad loads glGenerateMipmap only from GLES2 or
+	// GL_ARB_framebuffer_object, so desktop contexts may lack it.
+	if (!glad_glGenerateMipmap)
+		return false;
 	if (compressed)
 		return false;
 	if (!isPowerOfTwo(size.x) || !isPowerOfTwo(size.y))

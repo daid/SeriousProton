@@ -3,6 +3,7 @@
 #include "textureManager.h"
 #include "graphics/image.h"
 #include "graphics/ktx2texture.h"
+#include "graphics/opengl.h"
 
 TextureManager textureManager;
 
@@ -84,7 +85,8 @@ sp::Texture* TextureManager::loadTexture(const string& name)
         texture = std::make_unique<sp::BasicTexture>(image);
         // Decoded images arrive as a single level. Minified model textures
         // without a mip chain alias badly and thrash the texture cache.
-        if (defaultMipmapFilter != sp::MipmapFilter::None && !texture->generateMipmaps())
+        // A missing glGenerateMipmap is logged once by initOpenGL, not per texture.
+        if (defaultMipmapFilter != sp::MipmapFilter::None && !texture->generateMipmaps() && glad_glGenerateMipmap)
             LOG(Info, "No mipmaps for ", name, " (", image.getSize().x, "x", image.getSize().y, "), not a power of two");
     }
     

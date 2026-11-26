@@ -52,7 +52,8 @@ public:
 
     // Fills levels 1..n from level 0. Only valid for uncompressed textures with
     // power-of-two dimensions: GLES2 leaves NPOT mipmaps undefined and cannot
-    // generate levels for compressed formats.
+    // generate levels for compressed formats. Also fails where the context
+    // lacks glGenerateMipmap.
     bool generateMipmaps();
     bool hasMipmaps() const { return mip_count > 1; }
     // Takes effect only while the texture has a mip chain.

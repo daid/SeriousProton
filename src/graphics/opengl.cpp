@@ -165,6 +165,9 @@ void initOpenGL()
     {
         SP_ANY_vertex_array_object = 1;
     }
+
+    if (!glad_glGenerateMipmap)
+        LOG(Warning, "glGenerateMipmap unavailable, textures load without mipmaps");
         
 
     SDL_assert_always(glGetError() == GL_NO_ERROR);
