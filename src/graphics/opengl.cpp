@@ -167,7 +167,7 @@ void initOpenGL()
     }
 
     if (!glad_glGenerateMipmap)
-        LOG(Warning, "glGenerateMipmap unavailable, textures load without mipmaps");
+        LOG(Info, "glGenerateMipmap unavailable, textures load without mipmaps");
         
 
     SDL_assert_always(glGetError() == GL_NO_ERROR);
