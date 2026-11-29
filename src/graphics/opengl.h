@@ -11,6 +11,15 @@ extern "C" {
 #define GL_COMPRESSED_RGBA8_ETC2_EAC 0x9278
 #endif
 
+// GL_EXT_texture_filter_anisotropic, absent from the bundled glad. The ARB
+// variant (core in GL 4.6) shares these values.
+#ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
+#define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
+#endif
+#ifndef GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
+#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
+#endif
+
 	// VAO functions come in a lot of flavors (APPLE, ARB, OES)
 	// but they all have the same prototype.
 	// Masquerade them to avoid callers to have to constantly check which extension is active
@@ -28,6 +37,8 @@ namespace sp {
 	namespace gl {
 		bool enableDebugOutput(bool synchronous);
 		extern bool contextIsES;
+		// 1 where anisotropic filtering is unsupported.
+		extern float maxTextureAnisotropy;
 	}
 }//namespace sp
 
