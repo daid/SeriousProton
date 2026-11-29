@@ -79,6 +79,8 @@ bool BasicTexture::generateMipmaps()
 	if (!isPowerOfTwo(size.x) || !isPowerOfTwo(size.y))
 		return false;
 
+	// glGenerateMipmap derives its level count from the level 0 upload, so this
+	// loop must match GL exactly or the min filter references levels that do not exist.
 	uint32_t largest = std::max(size.x, size.y);
 	uint32_t levels = 1;
 	while (largest > 1)
