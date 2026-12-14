@@ -125,7 +125,7 @@ void PhysicsReplication::receive(sp::ecs::Entity entity, sp::io::DataBuffer& pac
 
 void PhysicsReplication::remove(sp::ecs::Entity entity)
 {
-    entity.removeComponent<sp::Transform>();
+    entity.removeComponent<sp::Physics>();
 }
 
 }
