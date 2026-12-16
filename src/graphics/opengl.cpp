@@ -10,6 +10,7 @@
 namespace sp {
 	namespace gl {
 		bool contextIsES = false;
+		float maxTextureAnisotropy = 1.0f;
 	}
 }
 
@@ -132,6 +133,10 @@ void initOpenGL()
     std::vector<GLint> formats(count);
     glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS, formats.data());
     SP_texture_compression_etc2 = std::find(std::begin(formats), std::end(formats), GL_COMPRESSED_RGBA8_ETC2_EAC) != std::end(formats);
+
+    if (SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") || SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic"))
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &gl::maxTextureAnisotropy);
+    LOG(Info, "Max texture anisotropy: ", gl::maxTextureAnisotropy);
     
     // Setup VAO functions.
     if (GLAD_GL_ARB_vertex_array_object)
@@ -160,6 +165,9 @@ void initOpenGL()
     {
         SP_ANY_vertex_array_object = 1;
     }
+
+    if (!glad_glGenerateMipmap)
+        LOG(Info, "glGenerateMipmap unavailable, textures load without mipmaps");
         
 
     SDL_assert_always(glGetError() == GL_NO_ERROR);
