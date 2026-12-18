@@ -15,7 +15,7 @@ KeyValueTreeLoader::KeyValueTreeLoader(const string& resource_name)
     stream = getResourceStream(resource_name);
     if (!stream)
     {
-        LOG(Error, "Failed to open " + resource_name + " for tree loading");
+        LOG(Error, "Failed to open ", resource_name, " for tree loading");
         return;
     }
     result = std::make_shared<KeyValueTree>();
