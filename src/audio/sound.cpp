@@ -97,7 +97,10 @@ Sound::Sound(const string& resource_name)
 {
     auto stream = getResourceStream(resource_name);
     if (!stream)
+    {
+        LOG(Debug, "Failed to load audio at path '", resource_name, "' as a resource stream.");
         return;
+    }
     
     if (resource_name.endswith(".ogg"))
     {

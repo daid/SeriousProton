@@ -27,7 +27,7 @@ bool Music::open(const string& resource_name, bool loop)
     auto stream = getResourceStream(resource_name);
     if (!stream)
     {
-        LOG(Error, "Failed to open", resource_name, "to play as music");
+        LOG(Error, "Failed to open ", resource_name, " to play as music");
         return false;
     }
     stop();
@@ -40,7 +40,7 @@ bool Music::open(const string& resource_name, bool loop)
     vorbis = stb_vorbis_open_memory(file_data.data(), static_cast<int>(file_data.size()), &error, nullptr);
     if (!vorbis)
     {
-        LOG(Error, "Failed to read music file", resource_name, "error:", error);
+        LOG(Error, "Failed to read music file ", resource_name, ", error: ", error);
         return false;
     }
     
