@@ -12,6 +12,58 @@
 
 PVector<ResourceProvider> resourceProviders;
 
+namespace
+{
+// Try to sanitize resource paths.
+bool isSafeResourcePath(const string& path)
+{
+    // Empty path is safe, just useless.
+    if (path.length() == 0) return true;
+
+    // Reject paths containing NUL. Should already be handled, but SDL only
+    // fixed its handling of NUL characters/NULL paths in 3.3.
+    for (unsigned int n = 0; n < path.length(); n++)
+        if (path[n] == '\0') return false;
+
+    // Reject absolute paths (/home/user/... , \\Users\ ...)
+    if (path[0] == '/' || path[0] == '\\') return false;
+
+    // Reject Windows drive paths (C:\Windows ...)
+    if (path.length() >= 2 && path[1] == ':' &&
+        ((path[0] >= 'a' && path[0] <= 'z') || (path[0] >= 'A' && path[0] <= 'Z')))
+        return false;
+
+    // Reject paths that attempt to escape to a parent directory via ..
+    unsigned int start = 0;
+    while (start <= path.length())
+    {
+        unsigned int end = start;
+        while (end < path.length() && path[end] != '/' && path[end] != '\\')
+            end++;
+        if (end - start == 2 && path[start] == '.' && path[start + 1] == '.')
+            return false;
+        if (end == path.length()) break;
+        start = end + 1;
+    }
+
+    return true;
+}
+
+#ifndef ANDROID
+// Given a directory root, allow path only if it's actually inside root.
+bool isPathInside(const std::filesystem::path& root, const std::filesystem::path& path)
+{
+    auto root_it = root.begin();
+    auto path_it = path.begin();
+
+    for (; root_it != root.end(); ++root_it, ++path_it)
+        if (path_it == path.end() || *path_it != *root_it) return false;
+
+    return true;
+}
+#endif
+}
+
 ResourceProvider::ResourceProvider()
 {
     resourceProviders.push_back(this);
@@ -62,7 +114,6 @@ class FileResourceStream : public ResourceStream
 {
     SDL_RWops *io;
     size_t size = 0;
-    bool open_success;
 public:
     FileResourceStream(string filename)
     {
@@ -130,9 +181,43 @@ DirectoryResourceProvider::DirectoryResourceProvider(string basepath)
 
 P<ResourceStream> DirectoryResourceProvider::getResourceStream(string filename)
 {
-    P<FileResourceStream> stream = new FileResourceStream(basepath + "/" + filename);
-    if (stream->isOpen())
-        return stream;
+    // Confirm that the path is valid, reject and debug log if not.
+    if (!isSafeResourcePath(filename))
+    {
+        LOG(Debug, "Rejected unsafe resource path: ", filename);
+        return nullptr;
+    }
+
+    string resource_path = basepath + "/" + filename;
+#ifndef ANDROID
+    // Resolve the path, debug log if unresolvable.
+    std::error_code ec;
+    std::filesystem::path root = std::filesystem::canonical(std::filesystem::path(basepath.c_str()), ec);
+    if (ec) return nullptr;
+
+    std::filesystem::path resolved = std::filesystem::canonical(root / std::filesystem::path(filename.c_str()), ec);
+    if (ec)
+    {
+        LOG(Debug, "Failed resource lookup: ", filename, ", error: ", ec.message());
+        return nullptr;
+    }
+
+    // If the resolved path isn't inside the resource root, reject and debug log it.
+    if (!isPathInside(root, resolved))
+    {
+        LOG(Debug, "Rejected resource path outside provider directory: ", filename);
+        return nullptr;
+    }
+
+    // Hooray, at least it's not a terrible path.
+    resource_path = resolved.u8string();
+#endif
+
+    // Open the validated path as a resource stream. If that fails, log it.
+    P<FileResourceStream> stream = new FileResourceStream(resource_path);
+    if (stream->isOpen()) return stream;
+
+    LOG(Error, "Couldn't open resource path as a stream: ", filename);
     return nullptr;
 }
 
@@ -198,7 +283,7 @@ std::vector<string> DirectoryResourceProvider::findResources(string searchPatter
                 found_files.push_back(relative_path);
         }
         else
-            LOG(WARNING, entry.path().u8string(), " encountered an error: ", error_code.message());
+            LOG(Warning, entry.path().u8string(), " encountered an error: ", error_code.message());
     }
 #endif
     return found_files;
@@ -206,11 +291,18 @@ std::vector<string> DirectoryResourceProvider::findResources(string searchPatter
 
 P<ResourceStream> getResourceStream(string filename)
 {
-    foreach(ResourceProvider, rp, resourceProviders)
+    // Attempt to validate the resource path.
+    if (!isSafeResourcePath(filename))
+    {
+        LOG(Debug, "Rejected unsafe resource path: ", filename);
+        return nullptr;
+    }
+
+    // Attempt to retrieve the resource.
+    foreach (ResourceProvider, rp, resourceProviders)
     {
         P<ResourceStream> stream = rp->getResourceStream(filename);
-        if (stream)
-            return stream;
+        if (stream) return stream;
     }
     return NULL;
 }

@@ -1,9 +1,7 @@
-#ifndef RESOURCELOADER_H
-#define RESOURCELOADER_H
+#pragma once
 
 #include "stringImproved.h"
 #include "P.h"
-
 
 class ResourceStream : public virtual PObject
 {
@@ -42,5 +40,3 @@ public:
 
 P<ResourceStream> getResourceStream(const string filename);
 std::vector<string> findResources(const string searchPattern);
-
-#endif//RESOURCELOADER_H
