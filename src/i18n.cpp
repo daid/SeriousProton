@@ -186,7 +186,11 @@ bool Catalogue::load_resource(const string& resource_name)
 {
     auto stream = getResourceStream(resource_name);
     if (!stream)
+    {
+        LOG(Debug, "Failed to load i18n resource at path '", resource_name, "' as a resource stream.");
         return false;
+    }
+
     uint32_t magic;
     if (stream->read(&magic, sizeof(magic)) != sizeof(magic))
         return false;
