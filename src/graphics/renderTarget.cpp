@@ -153,6 +153,7 @@ void main()
 {
     v_texcoords = a_texcoords;
     v_color = a_color;
+    gl_PointSize = 1.0;
     gl_Position = vec4(u_projection * vec3(a_position, 1.0), 1.0);
 }
 
